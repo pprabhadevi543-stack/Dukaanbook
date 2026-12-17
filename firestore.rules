@@ -1,0 +1,434 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: deny everything by default
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // --- GLOBAL HELPERS ---
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function hasVerifiedEmail() {
+      return isSignedIn() &&
+             request.auth.token.email is string &&
+             request.auth.token.email_verified == true;
+    }
+
+    function userEmailLower() {
+      return request.auth.token.email.lower();
+    }
+
+    function isAllowedEmailList(emails) {
+      return emails is list &&
+             emails.size() >= 1 &&
+             emails.size() <= 10 &&
+             emails[0] is string;
+    }
+
+    function canReadByDoc(data) {
+      return isSignedIn() && (
+        data.ownerId == request.auth.uid ||
+        (hasVerifiedEmail() && (userEmailLower() in data.allowedEmails))
+      );
+    }
+
+    function parentShop(shopId) {
+      return get(/databases/$(database)/documents/shops/$(shopId)).data;
+    }
+
+    function isParentShopOwner(shopId) {
+      return isSignedIn() && parentShop(shopId).ownerId == request.auth.uid;
+    }
+
+    function isParentShopMember(shopId) {
+      return isSignedIn() && (
+        parentShop(shopId).ownerId == request.auth.uid ||
+        (hasVerifiedEmail() && (userEmailLower() in parentShop(shopId).allowedEmails))
+      );
+    }
+
+    // --- VALIDATION HELPERS ---
+    function isValidShop(data) {
+      return data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             data.ownerEmail is string && data.ownerEmail.size() >= 3 && data.ownerEmail.size() <= 120 &&
+             data.shopName is string && data.shopName.size() >= 1 && data.shopName.size() <= 80 &&
+             data.address is string && data.address.size() <= 200 &&
+             data.phone is string && data.phone.size() <= 20 &&
+             data.gstNumber is string && data.gstNumber.size() <= 30 &&
+             data.logoBase64 is string && data.logoBase64.size() <= 100000 &&
+             data.nextBillNumber is int && data.nextBillNumber >= 1 &&
+             data.whatsappAutoEnabled is bool &&
+             data.whatsappPhoneNumberId is string && data.whatsappPhoneNumberId.size() <= 64 &&
+             data.whatsappAccessToken is string && data.whatsappAccessToken.size() <= 500 &&
+             isAllowedEmailList(data.allowedEmails);
+    }
+
+    function isValidStaffMember(data) {
+      return data.shopId is string && isValidId(data.shopId) &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             isAllowedEmailList(data.allowedEmails) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 60 &&
+             data.email is string && data.email.size() >= 3 && data.email.size() <= 120 &&
+             data.phone is string && data.phone.size() <= 20 &&
+             data.role == 'STAFF';
+    }
+
+    function isValidStockItem(data) {
+      return data.shopId is string && isValidId(data.shopId) &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             isAllowedEmailList(data.allowedEmails) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 100 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 50 &&
+             data.barcode is string && data.barcode.size() <= 64 &&
+             data.purchasePrice is number && data.purchasePrice >= 0 &&
+             data.sellingPrice is number && data.sellingPrice >= 0 &&
+             data.quantity is number && data.quantity >= 0 &&
+             data.unit in ['pcs', 'kg', 'litre'] &&
+             data.lowStockAlert is number && data.lowStockAlert >= 0;
+    }
+
+    function isValidCustomer(data) {
+      return data.shopId is string && isValidId(data.shopId) &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             isAllowedEmailList(data.allowedEmails) &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 80 &&
+             data.whatsappNumber is string && data.whatsappNumber.size() <= 20 &&
+             data.udhaarBalance is number && data.udhaarBalance >= 0;
+    }
+
+    function isValidBill(data) {
+      return data.shopId is string && isValidId(data.shopId) &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             isAllowedEmailList(data.allowedEmails) &&
+             data.billNumber is string && data.billNumber.size() >= 1 && data.billNumber.size() <= 32 &&
+             data.billSequence is int && data.billSequence >= 1 &&
+             data.customerId is string && data.customerId.size() <= 128 &&
+             data.customerName is string && data.customerName.size() >= 1 && data.customerName.size() <= 80 &&
+             data.customerWhatsapp is string && data.customerWhatsapp.size() <= 20 &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128 &&
+             data.createdByName is string && data.createdByName.size() >= 1 && data.createdByName.size() <= 80 &&
+             data.items is list && data.items.size() >= 1 && data.items.size() <= 50 && data.items[0] is map &&
+             data.subtotal is number && data.subtotal >= 0 &&
+             data.discount is number && data.discount >= 0 &&
+             data.totalAmount is number && data.totalAmount >= 0 &&
+             data.paidAmount is number && data.paidAmount >= 0 &&
+             data.pendingAmount is number && data.pendingAmount >= 0 &&
+             data.totalProfit is number &&
+             data.paymentStatus in ['PAID', 'PARTIAL', 'UDHAAR'] &&
+             data.dateKey is string && data.dateKey.size() == 10;
+    }
+
+    function isValidStockLog(data) {
+      return data.shopId is string && isValidId(data.shopId) &&
+             data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128 &&
+             isAllowedEmailList(data.allowedEmails) &&
+             data.itemId is string && isValidId(data.itemId) &&
+             data.itemName is string && data.itemName.size() >= 1 && data.itemName.size() <= 100 &&
+             data.changeType in ['STOCK_IN', 'SALE', 'ADJUSTMENT'] &&
+             data.quantityDelta is number &&
+             data.unit in ['pcs', 'kg', 'litre'] &&
+             data.note is string && data.note.size() <= 150 &&
+             data.createdByUid is string && data.createdByUid.size() >= 1 && data.createdByUid.size() <= 128;
+    }
+
+    // --- SHOPS COLLECTION ---
+    match /shops/{shopId} {
+      allow get: if isValidId(shopId) && canReadByDoc(existing());
+      allow list: if canReadByDoc(existing());
+
+      allow create: if isSignedIn() &&
+                       isValidId(shopId) &&
+                       hasVerifiedEmail() &&
+                       isValidShop(incoming()) &&
+                       incoming().ownerId == request.auth.uid &&
+                       incoming().ownerEmail == userEmailLower() &&
+                       (incoming().ownerEmail in incoming().allowedEmails) &&
+                       incoming().keys().hasAll([
+                         'ownerId', 'ownerEmail', 'shopName', 'address', 'phone',
+                         'gstNumber', 'logoBase64', 'nextBillNumber',
+                         'whatsappAutoEnabled', 'whatsappPhoneNumberId',
+                         'whatsappAccessToken', 'allowedEmails', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'ownerId', 'ownerEmail', 'shopName', 'address', 'phone',
+                         'gstNumber', 'logoBase64', 'nextBillNumber',
+                         'whatsappAutoEnabled', 'whatsappPhoneNumberId',
+                         'whatsappAccessToken', 'allowedEmails', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time;
+
+      allow update: if isSignedIn() &&
+                       isValidId(shopId) &&
+                       isValidShop(incoming()) &&
+                       incoming().ownerId == existing().ownerId &&
+                       incoming().ownerEmail == existing().ownerEmail &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       (
+                         // Owner full settings & staff access management
+                         (existing().ownerId == request.auth.uid &&
+                          (existing().ownerEmail in incoming().allowedEmails) &&
+                          incoming().diff(existing()).affectedKeys().hasOnly([
+                            'shopName', 'address', 'phone', 'gstNumber', 'logoBase64',
+                            'nextBillNumber', 'whatsappAutoEnabled',
+                            'whatsappPhoneNumberId', 'whatsappAccessToken',
+                            'allowedEmails', 'updatedAt'
+                          ])) ||
+                         // Staff bill sequence increment during billing
+                         (hasVerifiedEmail() &&
+                          (userEmailLower() in existing().allowedEmails) &&
+                          incoming().nextBillNumber == existing().nextBillNumber + 1 &&
+                          incoming().diff(existing()).affectedKeys().hasOnly(['nextBillNumber', 'updatedAt']))
+                       );
+
+      allow delete: if isSignedIn() && isValidId(shopId) && existing().ownerId == request.auth.uid;
+
+      // --- STAFF SUBCOLLECTION ---
+      match /staff/{staffId} {
+        allow get: if isValidId(shopId) && isValidId(staffId) && canReadByDoc(existing());
+        allow list: if isValidId(shopId) && canReadByDoc(existing());
+
+        allow create: if isSignedIn() &&
+                         isValidId(shopId) &&
+                         isValidId(staffId) &&
+                         isValidStaffMember(incoming()) &&
+                         incoming().shopId == shopId &&
+                         incoming().ownerId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'shopId', 'ownerId', 'allowedEmails', 'name',
+                           'email', 'phone', 'role', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'shopId', 'ownerId', 'allowedEmails', 'name',
+                           'email', 'phone', 'role', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isParentShopOwner(shopId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(shopId) &&
+                         isValidId(staffId) &&
+                         isValidStaffMember(incoming()) &&
+                         incoming().shopId == existing().shopId &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         existing().ownerId == request.auth.uid &&
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'name', 'email', 'phone', 'allowedEmails', 'updatedAt'
+                         ]);
+
+        allow delete: if isSignedIn() && isValidId(shopId) && isValidId(staffId) && existing().ownerId == request.auth.uid;
+      }
+
+      // --- STOCK ITEMS SUBCOLLECTION ---
+      match /items/{itemId} {
+        allow get: if isValidId(shopId) && isValidId(itemId) && canReadByDoc(existing());
+        allow list: if isValidId(shopId) && canReadByDoc(existing());
+
+        allow create: if isSignedIn() &&
+                         isValidId(shopId) &&
+                         isValidId(itemId) &&
+                         isValidStockItem(incoming()) &&
+                         incoming().shopId == shopId &&
+                         incoming().ownerId == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'shopId', 'ownerId', 'allowedEmails', 'name', 'category',
+                           'barcode', 'purchasePrice', 'sellingPrice', 'quantity',
+                           'unit', 'lowStockAlert', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'shopId', 'ownerId', 'allowedEmails', 'name', 'category',
+                           'barcode', 'purchasePrice', 'sellingPrice', 'quantity',
+                           'unit', 'lowStockAlert', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isParentShopOwner(shopId);
+
+        allow update: if isSignedIn() &&
+                         isValidId(shopId) &&
+                         isValidId(itemId) &&
+                         isValidStockItem(incoming()) &&
+                         incoming().shopId == existing().shopId &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         (
+                           // Owner full edit or stock-in
+                           (existing().ownerId == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'name', 'category', 'barcode', 'purchasePrice',
+                              'sellingPrice', 'quantity', 'unit', 'lowStockAlert',
+                              'allowedEmails', 'updatedAt'
+                            ])) ||
+                           // Staff decrement during billing only
+                           (hasVerifiedEmail() &&
+                            (userEmailLower() in existing().allowedEmails) &&
+                            incoming().quantity <= existing().quantity &&
+                            incoming().diff(existing()).affectedKeys().hasOnly(['quantity', 'updatedAt']))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(shopId) && isValidId(itemId) && existing().ownerId == request.auth.uid;
+      }
+
+      // --- CUSTOMERS SUBCOLLECTION ---
+      match /customers/{customerId} {
+        allow get: if isValidId(shopId) && isValidId(customerId) && canReadByDoc(existing());
+        allow list: if isValidId(shopId) && canReadByDoc(existing());
+
+        allow create: if isSignedIn() &&
+                         isValidId(shopId) &&
+                         isValidId(customerId) &&
+                         isValidCustomer(incoming()) &&
+                         incoming().shopId == shopId &&
+                         incoming().keys().hasAll([
+                           'shopId', 'ownerId', 'allowedEmails', 'name',
+                           'whatsappNumber', 'udhaarBalance', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'shopId', 'ownerId', 'allowedEmails', 'name',
+                           'whatsappNumber', 'udhaarBalance', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isParentShopMember(shopId) &&
+                         incoming().ownerId == parentShop(shopId).ownerId;
+
+        allow update: if isSignedIn() &&
+                         isValidId(shopId) &&
+                         isValidId(customerId) &&
+                         isValidCustomer(incoming()) &&
+                         incoming().shopId == existing().shopId &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         (
+                           (existing().ownerId == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'name', 'whatsappNumber', 'udhaarBalance', 'allowedEmails', 'updatedAt'
+                            ])) ||
+                           (hasVerifiedEmail() &&
+                            (userEmailLower() in existing().allowedEmails) &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'name', 'whatsappNumber', 'udhaarBalance', 'updatedAt'
+                            ]))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(shopId) && isValidId(customerId) && existing().ownerId == request.auth.uid;
+      }
+
+      // --- BILLS SUBCOLLECTION ---
+      match /bills/{billId} {
+        allow get: if isValidId(shopId) && isValidId(billId) && canReadByDoc(existing());
+        allow list: if isValidId(shopId) && canReadByDoc(existing());
+
+        allow create: if isSignedIn() &&
+                         isValidId(shopId) &&
+                         isValidId(billId) &&
+                         isValidBill(incoming()) &&
+                         incoming().shopId == shopId &&
+                         incoming().createdByUid == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'shopId', 'ownerId', 'allowedEmails', 'billNumber', 'billSequence',
+                           'customerId', 'customerName', 'customerWhatsapp', 'createdByUid',
+                           'createdByName', 'items', 'subtotal', 'discount', 'totalAmount',
+                           'paidAmount', 'pendingAmount', 'totalProfit', 'paymentStatus',
+                           'dateKey', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'shopId', 'ownerId', 'allowedEmails', 'billNumber', 'billSequence',
+                           'customerId', 'customerName', 'customerWhatsapp', 'createdByUid',
+                           'createdByName', 'items', 'subtotal', 'discount', 'totalAmount',
+                           'paidAmount', 'pendingAmount', 'totalProfit', 'paymentStatus',
+                           'dateKey', 'createdAt', 'updatedAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         isParentShopMember(shopId) &&
+                         incoming().ownerId == parentShop(shopId).ownerId;
+
+        allow update: if isSignedIn() &&
+                         isValidId(shopId) &&
+                         isValidId(billId) &&
+                         isValidBill(incoming()) &&
+                         incoming().shopId == existing().shopId &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().billNumber == existing().billNumber &&
+                         incoming().billSequence == existing().billSequence &&
+                         incoming().createdByUid == existing().createdByUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                         (
+                           (existing().ownerId == request.auth.uid &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'paidAmount', 'pendingAmount', 'paymentStatus', 'allowedEmails', 'updatedAt'
+                            ])) ||
+                           (hasVerifiedEmail() &&
+                            (userEmailLower() in existing().allowedEmails) &&
+                            incoming().diff(existing()).affectedKeys().hasOnly([
+                              'paidAmount', 'pendingAmount', 'paymentStatus', 'updatedAt'
+                            ]))
+                         );
+
+        allow delete: if isSignedIn() && isValidId(shopId) && isValidId(billId) && existing().ownerId == request.auth.uid;
+      }
+
+      // --- STOCK LOGS SUBCOLLECTION ---
+      match /stockLogs/{logId} {
+        allow get: if isValidId(shopId) && isValidId(logId) && canReadByDoc(existing());
+        allow list: if isValidId(shopId) && canReadByDoc(existing());
+
+        allow create: if isSignedIn() &&
+                         isValidId(shopId) &&
+                         isValidId(logId) &&
+                         isValidStockLog(incoming()) &&
+                         incoming().shopId == shopId &&
+                         incoming().createdByUid == request.auth.uid &&
+                         incoming().keys().hasAll([
+                           'shopId', 'ownerId', 'allowedEmails', 'itemId', 'itemName',
+                           'changeType', 'quantityDelta', 'unit', 'note',
+                           'createdByUid', 'createdAt'
+                         ]) &&
+                         incoming().keys().hasOnly([
+                           'shopId', 'ownerId', 'allowedEmails', 'itemId', 'itemName',
+                           'changeType', 'quantityDelta', 'unit', 'note',
+                           'createdByUid', 'createdAt'
+                         ]) &&
+                         incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                         isParentShopMember(shopId) &&
+                         incoming().ownerId == parentShop(shopId).ownerId;
+
+        allow update: if isSignedIn() &&
+                         isValidId(shopId) &&
+                         isValidId(logId) &&
+                         isValidStockLog(incoming()) &&
+                         existing().ownerId == request.auth.uid &&
+                         incoming().shopId == existing().shopId &&
+                         incoming().ownerId == existing().ownerId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['allowedEmails']);
+
+        allow delete: if isSignedIn() && isValidId(shopId) && isValidId(logId) && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

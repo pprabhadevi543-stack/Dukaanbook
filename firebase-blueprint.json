@@ -1,0 +1,236 @@
+{
+  "entities": {
+    "Shop": {
+      "title": "Shop",
+      "description": "Shop profile, settings, and multi-user access list.",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "description": "Firebase Auth UID of the shop owner" },
+        "ownerEmail": { "type": "string", "description": "Lowercase verified email of the owner" },
+        "shopName": { "type": "string", "description": "Name of the Indian shop" },
+        "address": { "type": "string", "description": "Shop street address" },
+        "phone": { "type": "string", "description": "Shop contact phone number" },
+        "gstNumber": { "type": "string", "description": "Optional GSTIN number" },
+        "logoBase64": { "type": "string", "description": "Optional base64-encoded shop logo thumbnail" },
+        "nextBillNumber": { "type": "integer", "description": "Next auto-increment bill sequence" },
+        "whatsappAutoEnabled": { "type": "boolean", "description": "Whether WhatsApp Business Cloud API auto-send is enabled" },
+        "whatsappPhoneNumberId": { "type": "string", "description": "Optional WhatsApp Cloud API phone number ID" },
+        "whatsappAccessToken": { "type": "string", "description": "Optional WhatsApp Cloud API token" },
+        "allowedEmails": { "type": "array", "description": "Lowercase Google emails of owner and staff (max 10)" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp on create" },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp on update" }
+      },
+      "required": [
+        "ownerId",
+        "ownerEmail",
+        "shopName",
+        "address",
+        "phone",
+        "gstNumber",
+        "logoBase64",
+        "nextBillNumber",
+        "whatsappAutoEnabled",
+        "whatsappPhoneNumberId",
+        "whatsappAccessToken",
+        "allowedEmails",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StaffMember": {
+      "title": "StaffMember",
+      "description": "Staff user authorized by the owner to access billing and stock view.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "allowedEmails": { "type": "array" },
+        "name": { "type": "string" },
+        "email": { "type": "string" },
+        "phone": { "type": "string" },
+        "role": { "type": "string", "enum": ["STAFF"] },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "shopId",
+        "ownerId",
+        "allowedEmails",
+        "name",
+        "email",
+        "phone",
+        "role",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StockItem": {
+      "title": "StockItem",
+      "description": "Inventory product in the shop.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "allowedEmails": { "type": "array" },
+        "name": { "type": "string" },
+        "category": { "type": "string" },
+        "barcode": { "type": "string" },
+        "purchasePrice": { "type": "number" },
+        "sellingPrice": { "type": "number" },
+        "quantity": { "type": "number" },
+        "unit": { "type": "string", "enum": ["pcs", "kg", "litre"] },
+        "lowStockAlert": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "shopId",
+        "ownerId",
+        "allowedEmails",
+        "name",
+        "category",
+        "barcode",
+        "purchasePrice",
+        "sellingPrice",
+        "quantity",
+        "unit",
+        "lowStockAlert",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Customer": {
+      "title": "Customer",
+      "description": "Shop customer with WhatsApp number and Udhaar balance.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "allowedEmails": { "type": "array" },
+        "name": { "type": "string" },
+        "whatsappNumber": { "type": "string" },
+        "udhaarBalance": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "shopId",
+        "ownerId",
+        "allowedEmails",
+        "name",
+        "whatsappNumber",
+        "udhaarBalance",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Bill": {
+      "title": "Bill",
+      "description": "Customer invoice with itemized products, payment breakdown, and profit.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "allowedEmails": { "type": "array" },
+        "billNumber": { "type": "string" },
+        "billSequence": { "type": "integer" },
+        "customerId": { "type": "string" },
+        "customerName": { "type": "string" },
+        "customerWhatsapp": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdByName": { "type": "string" },
+        "items": { "type": "array" },
+        "subtotal": { "type": "number" },
+        "discount": { "type": "number" },
+        "totalAmount": { "type": "number" },
+        "paidAmount": { "type": "number" },
+        "pendingAmount": { "type": "number" },
+        "totalProfit": { "type": "number" },
+        "paymentStatus": { "type": "string", "enum": ["PAID", "PARTIAL", "UDHAAR"] },
+        "dateKey": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "shopId",
+        "ownerId",
+        "allowedEmails",
+        "billNumber",
+        "billSequence",
+        "customerId",
+        "customerName",
+        "customerWhatsapp",
+        "createdByUid",
+        "createdByName",
+        "items",
+        "subtotal",
+        "discount",
+        "totalAmount",
+        "paidAmount",
+        "pendingAmount",
+        "totalProfit",
+        "paymentStatus",
+        "dateKey",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StockLog": {
+      "title": "StockLog",
+      "description": "Audit log of stock-in purchases and sales adjustments.",
+      "type": "object",
+      "properties": {
+        "shopId": { "type": "string" },
+        "ownerId": { "type": "string" },
+        "allowedEmails": { "type": "array" },
+        "itemId": { "type": "string" },
+        "itemName": { "type": "string" },
+        "changeType": { "type": "string", "enum": ["STOCK_IN", "SALE", "ADJUSTMENT"] },
+        "quantityDelta": { "type": "number" },
+        "unit": { "type": "string" },
+        "note": { "type": "string" },
+        "createdByUid": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": [
+        "shopId",
+        "ownerId",
+        "allowedEmails",
+        "itemId",
+        "itemName",
+        "changeType",
+        "quantityDelta",
+        "unit",
+        "note",
+        "createdByUid",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/shops/{shopId}": {
+      "schema": { "$ref": "#/entities/Shop" },
+      "description": "Shop root document containing settings, nextBillNumber, and allowed staff emails"
+    },
+    "/shops/{shopId}/staff/{staffId}": {
+      "schema": { "$ref": "#/entities/StaffMember" },
+      "description": "Staff users invited by the shop owner"
+    },
+    "/shops/{shopId}/items/{itemId}": {
+      "schema": { "$ref": "#/entities/StockItem" },
+      "description": "Shop inventory stock items"
+    },
+    "/shops/{shopId}/customers/{customerId}": {
+      "schema": { "$ref": "#/entities/Customer" },
+      "description": "Shop customers and pending Udhaar balances"
+    },
+    "/shops/{shopId}/bills/{billId}": {
+      "schema": { "$ref": "#/entities/Bill" },
+      "description": "Shop invoices and bill history"
+    },
+    "/shops/{shopId}/stockLogs/{logId}": {
+      "schema": { "$ref": "#/entities/StockLog" },
+      "description": "Stock-in and sale quantity movement logs"
+    }
+  }
+}

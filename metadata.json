@@ -1,0 +1,6 @@
+{
+  "name": "DukaanBook",
+  "description": "Mobile-first shop management app for Indian shopkeepers with Hindi/English toggle, multi-user Firestore sync, stock & barcode management, billing, customer udhaar ledger, PDF receipts, WhatsApp billing, and Excel export.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
